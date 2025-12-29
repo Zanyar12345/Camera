@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Pi Zero Stream — {{ camera_id }}</title>
+
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: #000;
+    }
+
+    #wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    video {
+      width: 80vw;
+      height: auto;
+      object-fit: contain;
+    }
+
+    #controls {
+      margin-top: 12px;
+    }
+
+    #snapshotBtn {
+      padding: 10px 16px;
+      font-size: 15px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #222;
+      color: white;
+    }
+
+    #snapshotBtn:hover {
+      background: #444;
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "picamera.js": "https://unpkg.com/picamera.js/dist/picamera.esm.js"
+    }
+  }
+  </script>
+</head>
+
+<body>
+  <div id="wrapper">
+    <video id="videoElement" autoplay playsinline muted></video>
+
+    <div id="controls">
+      <button id="snapshotBtn">Snapshot</button>
+    </div>
+  </div>
+
+  <canvas id="canvas" style="display:none;"></canvas>
+
+  <script type="module">
+    import { PiCamera } from 'picamera.js';
+
+    const videoEl = document.getElementById('videoElement');
+    const canvas  = document.getElementById('canvas');
+    const btn     = document.getElementById('snapshotBtn');
+
+    const conn = new PiCamera({
+      deviceUid: '{{ camera_id }}',
+      mqttHost: '10.42.0.1',
+      mqttProtocol: 'ws',
+      mqttPort: 1884,
+      mqttPath: '/',
+      stunUrls: ['stun:stun.l.google.com:19302'],
+      isMicOn: false,
+      isSpeakerOn: false
+    });
+
+    conn.onStream = stream => {
+      videoEl.srcObject = stream ?? null;
+    };
+
+    conn.connect();
+
+    btn.addEventListener("click", async () => {
+      if (!videoEl.videoWidth) return;
+
+      canvas.width  = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(videoEl, 0, 0);
+
+      const imageData = canvas.toDataURL("image/png");
+
+      const res = await fetch("/save_snapshot", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          camera_id: "{{ camera_id }}",
+          image: imageData
+        })
+      });
+
+      if (!res.ok) {
+        alert("Snapshot kaydedilemedi!");
+      }
+    });
+  </script>
+</body>
+</html>

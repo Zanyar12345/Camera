@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Pi Zero Stream — {{ camera_id }}</title>
+
+  <style>
+    body {
+      margin: 0;
+      height: 100vh;
+      background: #000;
+      overflow: hidden;
+    }
+
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    /* 📸 SNAPSHOT BUTONU */
+    #snapshotBtn {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      padding: 12px 16px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.6);
+      color: white;
+      cursor: pointer;
+      z-index: 10;
+    }
+
+    #snapshotBtn:hover {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "picamera.js": "https://unpkg.com/picamera.js/dist/picamera.esm.js"
+    }
+  }
+  </script>
+</head>
+
+<body>
+  <video id="videoElement" autoplay playsinline muted></video>
+
+  <!-- 📸 Buton -->
+  <button id="snapshotBtn">📸 Snapshot</button>
+
+  <!-- Gizli canvas -->
+  <canvas id="canvas" style="display:none;"></canvas>
+
+  <script type="module">
+    import { PiCamera } from 'picamera.js';
+
+    const videoEl  = document.getElementById('videoElement');
+    const canvas   = document.getElementById('canvas');
+    const snapBtn  = document.getElementById('snapshotBtn');
+
+    const conn = new PiCamera({
+      deviceUid:   '{{ camera_id }}',
+      mqttHost:    '10.42.0.1',
+      mqttProtocol:'ws',
+      mqttPort:     1884,
+      mqttPath:     '/',
+      stunUrls:    ['stun:stun.l.google.com:19302'],
+      isMicOn:     false,
+      isSpeakerOn: false
+    });
+
+    conn.onStream = stream => {
+      videoEl.srcObject = stream ?? null;
+    };
+
+    conn.connect();
+
+    // 📸 SNAPSHOT ALMA
+    snapBtn.addEventListener("click", () => {
+      if (!videoEl.videoWidth) return;
+
+      canvas.width  = videoEl.videoWidth;
+      canvas.height = videoEl.videoHeight;
+
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(videoEl, 0, 0);
+
+      const link = document.createElement("a");
+      link.download = `snapshot_${Date.now()}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+  </script>
+</body>
+</html>
+
